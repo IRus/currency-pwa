@@ -19,14 +19,20 @@ jobs:
         with:
           node-version: 24.x
           cache: pnpm
-      - run: node generate-currencies.js
+      - name: Fetch live exchange rates
+        if: github.ref == 'refs/heads/main'
+        run: node generate-currencies.js
         env:
           FIXER_IO_TOKEN: ${{ secrets.FIXER_IO_TOKEN }}
+      - name: Use sample exchange rates
+        if: github.ref != 'refs/heads/main'
+        run: cp src/data.example.json src/data.json
       - run: pnpm install --frozen-lockfile
       - run: pnpm run typecheck
       - run: pnpm run test
       - run: pnpm run build
       - uses: actions/upload-artifact@v4
+        if: github.ref == 'refs/heads/main'
         with:
           name: "Frontend Application"
           path: "dist/"

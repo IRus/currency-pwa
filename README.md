@@ -22,6 +22,11 @@ pnpm build                                           # production build into dis
 bundle, so the app makes no network requests at runtime — that is what lets it
 work offline.
 
+For local development without a Fixer token, run `cp src/data.example.json src/data.json`
+on a fresh checkout. Pull requests and pushes outside `main` use the same sample
+rates as the component tests. Only `main` builds fetch live rates and upload
+the bundle for deployment, including the daily scheduled build.
+
 ## Rate sources
 
 Every source is one entry in `SOURCES` in `generate-currencies.js`: a name, a

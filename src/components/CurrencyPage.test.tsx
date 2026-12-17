@@ -2,27 +2,8 @@ import * as React from "react";
 import {afterEach, beforeEach, expect, it} from "vitest";
 import {cleanup, render, screen} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import data from "../data.example.json";
 import {CurrencyPage} from "./CurrencyPage";
-import {CurrencyData} from "./Rates";
-
-const data: CurrencyData = {
-  sources: [
-    {
-      id: "fixer",
-      name: "Fixer.io",
-      url: "https://fixer.io/",
-      updated: "July 26, 2026",
-      rates: {EUR: 1, USD: 1.1, BYN: 3.5}
-    },
-    {
-      id: "nbrb",
-      name: "NBRB",
-      url: "https://www.nbrb.by/",
-      updated: "July 25, 2026",
-      rates: {BYN: 1, USD: 1 / 7, EUR: 1 / 8}
-    }
-  ]
-};
 
 beforeEach(() => {
   localStorage.clear();
