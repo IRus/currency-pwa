@@ -1,4 +1,4 @@
-const fs = require("fs");
+import {writeFileSync} from "node:fs";
 
 const OUTPUT_PATH = "./src/data.json";
 const TIMEOUT_MS = 20000;
@@ -299,23 +299,19 @@ function collect(sources, results) {
 async function main() {
   const buildDate = getBuildDate(new Date());
   const results = await Promise.allSettled(SOURCES.map(source => load(source, buildDate)));
+  const sources = collect(SOURCES, results);
 
-  let built;
-  try {
-    built = collect(SOURCES, results);
-  } catch (e) {
-    // Bailing out before the write leaves the previous rates in place rather
-    // than publishing a broken converter.
-    console.error(`Error: ${e.message}`);
-    process.exit(1);
-  }
-
-  fs.writeFileSync(OUTPUT_PATH, JSON.stringify({sources: built}));
-  console.log(`Wrote ${built.length} sources to ${OUTPUT_PATH}`);
+  writeFileSync(OUTPUT_PATH, JSON.stringify({sources}));
+  console.log(`Wrote ${sources.length} sources to ${OUTPUT_PATH}`);
 }
 
-module.exports = {SOURCES, buildSource, collect, getBuildDate, parseFixer, parseNbrb, parseBundesbank};
+export {SOURCES, buildSource, collect, getBuildDate, parseFixer, parseNbrb, parseBundesbank};
 
-if (require.main === module) {
-  main();
+if (import.meta.main) {
+  try {
+    await main();
+  } catch (e) {
+    console.error(`Error: ${e.message}`);
+    process.exitCode = 1;
+  }
 }

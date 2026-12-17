@@ -9,6 +9,9 @@ PWA currency converter
 
 ## Development
 
+CI uses Node.js 24. For local builds, use Node.js 24.15 or newer in the 24.x
+series and the pnpm version pinned in `package.json`.
+
 ```sh
 FIXER_IO_TOKEN=<token> node generate-currencies.js   # writes src/data.json
 pnpm install
