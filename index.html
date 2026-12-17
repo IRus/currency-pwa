@@ -3,7 +3,7 @@
 <head>
   <title>Currency</title>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-visual">
   <meta http-equiv="X-UA-Compatible" content="ie=edge">
   <link rel="manifest" href="%BASE_URL%manifest.json">
 
@@ -31,6 +31,12 @@
     <span class="backdrop__bloom backdrop__bloom--b"></span>
     <span class="backdrop__bloom backdrop__bloom--c"></span>
   </div>
+  <script>
+    // Set each starting angle before first paint. The orbit animates transform separately.
+    for (const bloom of document.querySelectorAll(".backdrop__bloom")) {
+      bloom.style.rotate = `${Math.random()}turn`;
+    }
+  </script>
 
   <div id="root"></div>
   <script type="module" src="/src/index.tsx"></script>

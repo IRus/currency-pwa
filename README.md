@@ -5,7 +5,8 @@ PWA currency converter
 * Exchange rates updates every day, by cron on Github Actions
 * Three rate sources to pick between: fixer.io, the National Bank of the
   Republic of Belarus and the Deutsche Bundesbank
-* Currencies are picked by typing — by code, by name, accents optional
+* Add currency opens a search — by code, by name, accents optional
+* Rows are reordered by dragging the currency code, or with the arrow keys
 
 ## Development
 

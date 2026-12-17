@@ -1,19 +1,27 @@
 import * as React from "react";
-import {useEffect, useMemo, useState} from "react";
+import {useEffect, useLayoutEffect, useMemo, useRef, useState} from "react";
 import {Currency} from "./Currency";
+import {CurrencyPicker} from "./CurrencyPicker";
 import {Rates} from "./Rates";
-import {convert, isPriced, Row, sanitizeRows} from "./convert";
+import {convert, isPriced, moveRow, Row, sanitizeRows} from "./convert";
+import {useRowDrag} from "./useRowDrag";
 
 type Data = Array<Row>;
-
-const preferredCurrencies = ["USD", "EUR", "BYN", "PLN", "DKK", "SEK", "GEL"];
 
 export function Currencies({rates}: {
   readonly rates: Rates
 }) {
   const [data, setData] = useState<Data>([]);
+  const [adding, setAdding] = useState(false);
+
+  const cardRef = useRef<HTMLDivElement>(null);
+  const restoreFocus = useRef(false);
 
   const currencies = useMemo(() => Object.keys(rates), [rates]);
+
+  // Measured against every row, hidden ones included, so a new row cannot
+  // duplicate a currency that is merely out of sight at this source.
+  const available = currencies.filter(currency => !data.some(row => row.currency === currency));
 
   // Every row the user ever picked, including the ones the current source
   // cannot price. Those are hidden rather than removed, so a source that quotes
@@ -26,6 +34,7 @@ export function Currencies({rates}: {
   // absorbed: the rows are re-read, the ones the new source cannot price step
   // aside, and the rest are re-converted at its rates.
   useEffect(() => {
+    setAdding(false);
     try {
       const item = localStorage.getItem("currency_data");
       const rows = withDefaults(sanitizeRows(JSON.parse(item ?? "[]")), rates);
@@ -71,52 +80,72 @@ export function Currencies({rates}: {
       }
     });
 
-    setData(reconciledData);
+    store(reconciledData);
+  }
+
+  function store(rows: Data) {
+    setData(rows);
 
     try {
-      localStorage.setItem("currency_data", JSON.stringify(reconciledData));
+      localStorage.setItem("currency_data", JSON.stringify(rows));
     } catch (e) {
       console.error(e);
     }
   }
 
-  function addCurrency() {
-    // Measured against every row, hidden ones included, so the new row cannot
-    // duplicate a currency that is merely out of sight at this source.
-    const usedCurrencies = data.map(item => item.currency);
-    const available = currencies.filter(currency => !usedCurrencies.includes(currency));
+  // Reordering moves a row, it does not retype an amount, so the values are
+  // carried over untouched rather than reconverted.
+  function moveVisible(from: number, to: number) {
+    const fromRow = visible[from];
+    const toRow = visible[to];
+    if (fromRow === undefined || toRow === undefined) return;
 
-    const newCurrency = preferredCurrencies.find(currency => available.includes(currency)) ??
-      available[Math.floor(Math.random() * available.length)] ??
-      currencies[0];
+    store(moveRow(data, fromRow.idx, toRow.idx));
+  }
 
-    const newData = [...data, {currency: newCurrency, value: ""}];
-    changeData(newData, firstPricedIndex(newData, rates));
+  function closePicker(returnFocus: boolean) {
+    restoreFocus.current = returnFocus;
+    setAdding(false);
+  }
+
+  useLayoutEffect(() => {
+    if (adding || !restoreFocus.current) return;
+    restoreFocus.current = false;
+    // The last available currency replaces Add with its own row.
+    cardRef.current?.querySelector<HTMLButtonElement>(
+      ".btn--add-currency, .form-group--inline:last-child .currency-code"
+    )?.focus({preventScroll: true});
+  }, [adding]);
+
+  function addCurrency(currency: string, viaKeyboard: boolean) {
+    closePicker(viaKeyboard);
+    const newData = [...data, {currency, value: ""}];
+    changeData(newData, driverIndex(newData, rates));
   }
 
   function deleteCurrency(id: number) {
     if (visible.length === 1) return;
     const dataCopy = [...data];
     dataCopy.splice(id, 1);
-    changeData(dataCopy, firstPricedIndex(dataCopy, rates));
+    changeData(dataCopy, driverIndex(dataCopy, rates));
   }
 
-  function update(id: number, fromCurrency: string, value: string) {
-    const dataCopy = data.map((row, idx) =>
-      idx === id ? {...row, currency: fromCurrency, value} : row
-    );
+  const rowOrder = visible.map(({row}) => row.currency).join(",");
+  const drag = useRowDrag(cardRef, ".form-group--inline", rowOrder, moveVisible);
 
+  function update(id: number, value: string) {
+    const dataCopy = data.map((row, idx) => idx === id ? {...row, value} : row);
     changeData(dataCopy, id);
   }
 
   return (
-    <div className="card">
+    <div className="card" ref={cardRef}>
       {visible.map(({row, idx}, position) =>
         <Currency
           id={idx}
-          row={position}
-          key={idx}
-          currencies={currencies}
+          key={row.currency}
+          position={position}
+          drag={drag}
           currency={row.currency}
           value={row.value ?? "0"}
           selected={row.selected ?? false}
@@ -124,12 +153,20 @@ export function Currencies({rates}: {
           update={update}
         />
       )}
-      <button
-        type="button"
-        onClick={addCurrency}
-        className="btn btn--add-currency btn--full">
-        Add currency
-      </button>
+      {available.length > 0 && (adding
+        ? <CurrencyPicker
+            currencies={available}
+            onPick={addCurrency}
+            onCancel={closePicker}
+          />
+        : <button
+            type="button"
+            // Let the picker take focus directly from the amount on a tap.
+            onPointerDown={event => event.preventDefault()}
+            onClick={() => setAdding(true)}
+            className="btn btn--add-currency btn--full">
+            Add currency
+          </button>)}
     </div>
   )
 }

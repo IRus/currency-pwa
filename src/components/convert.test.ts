@@ -1,5 +1,5 @@
 import {describe, expect, it} from "vitest";
-import {convert, isPriced, sanitizeRows} from "./convert";
+import {convert, isPriced, moveRow, Row, sanitizeRows} from "./convert";
 
 const rates = {EUR: 1, USD: 1.1, BYN: 3.5};
 
@@ -73,3 +73,40 @@ describe("isPriced", () => {
     expect(isPriced({ZWL: 0}, "ZWL")).toBe(false);
   });
 });
+
+describe("moveRow", () => {
+  it("moves a row down to the place another one holds", () => {
+    const rows = [row("USD"), row("EUR"), row("BYN")];
+
+    expect(moveRow(rows, 0, 2).map(item => item.currency)).toEqual(["EUR", "BYN", "USD"]);
+  });
+
+  it("moves a row up to the place another one holds", () => {
+    const rows = [row("USD"), row("EUR"), row("BYN")];
+
+    expect(moveRow(rows, 2, 0).map(item => item.currency)).toEqual(["BYN", "USD", "EUR"]);
+  });
+
+  // The positions come from the full list, so a row nobody can see still counts.
+  it("carries a hidden row along instead of stepping over it", () => {
+    const rows = [row("USD"), row("XXX"), row("EUR")];
+
+    expect(moveRow(rows, 0, 2).map(item => item.currency)).toEqual(["XXX", "EUR", "USD"]);
+  });
+
+  it("changes nothing when a row is dropped where it started", () => {
+    const rows = [row("USD"), row("EUR")];
+
+    expect(moveRow(rows, 1, 1).map(item => item.currency)).toEqual(["USD", "EUR"]);
+  });
+
+  it("changes nothing when a position is off the end", () => {
+    const rows = [row("USD"), row("EUR")];
+
+    expect(moveRow(rows, 0, 5).map(item => item.currency)).toEqual(["USD", "EUR"]);
+  });
+});
+
+function row(currency: string): Row {
+  return {currency, value: "1"};
+}

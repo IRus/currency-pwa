@@ -54,6 +54,19 @@ export function sanitizeRows(stored: unknown): Array<Row> {
 }
 
 /**
+ * Moves one row to the place another one holds. Both are positions in the full
+ * list, hidden rows included, so a row that the current source cannot price
+ * keeps its place among the ones around it.
+ */
+export function moveRow(rows: ReadonlyArray<Row>, from: number, to: number): Array<Row> {
+  const moved = rows[from];
+  if (moved === undefined || rows[to] === undefined || from === to) return [...rows];
+
+  const rest = [...rows.slice(0, from), ...rows.slice(from + 1)];
+  return [...rest.slice(0, to), moved, ...rest.slice(to)];
+}
+
+/**
  * Whether the given table can price the currency at all. Rates are regenerated
  * daily and sources add and remove codes, so a currency saved months ago may
  * simply not be quoted today.

@@ -80,23 +80,35 @@
 }
 
 html {
+  overflow: hidden;
+  background: var(--void);
   font-size: 16px;
-  height: 100%;
 }
 
+/* Keep the backdrop and layout stationary when the keyboard opens. */
 body {
-  min-height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 1.25rem;
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 100%;
   font-family: system-ui, -apple-system, "Segoe UI Variable", "Segoe UI", Roboto, sans-serif;
   background: var(--void);
   color: var(--ink);
   line-height: 1.5;
-  overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+/* Safari reports the full height late during dismissal. Keep drawing behind
+   the keyboard while it slides away, with room to scroll past the last row. */
+#root {
+  height: 100%;
+  overflow: hidden auto;
+  overscroll-behavior-y: contain;
+  overflow-anchor: none;
+  padding-inline: 1.25rem;
+  padding-bottom: max(0px, 100dvh - var(--viewport, 100dvh));
 }
 
 /* ==========================================================================
@@ -115,8 +127,9 @@ body {
    ========================================================================== */
 
 .backdrop {
-  position: fixed;
+  position: absolute;
   inset: 0;
+  height: 100lvh;
   z-index: -1;
   overflow: hidden;
   opacity: var(--backdrop-opacity);
@@ -218,6 +231,11 @@ a {
 }
 
 .currency-page {
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding-block: 1.25rem;
   animation: rise 700ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
@@ -229,8 +247,6 @@ a {
 /* The slab */
 .card {
   position: relative;
-  /* Above the footer, so the currency list opened on the bottom row covers it
-     instead of being covered by it. */
   z-index: 1;
   padding: 0.75rem;
   border-radius: var(--radius-slab);
@@ -320,8 +336,7 @@ a {
 
    The band moves as background position inside a layer pinned to the row, not
    as a transform on the layer itself. Sliding the layer meant the highlight
-   travelled out of the row and over its neighbours, and the row cannot simply
-   clip its overflow — the combobox hangs its list outside these bounds. */
+   travelled out of the row and over its neighbours. */
 .form-group--inline::after {
   content: "";
   position: absolute;
@@ -431,14 +446,11 @@ a {
    Controls
    ========================================================================== */
 
-.combo {
-  position: relative;
+/* The code doubles as the grip: it is the one thing in a row that carried no
+   action, and it is already a wide target on the side a thumb reaches. */
+.currency-code {
   width: 100%;
-}
-
-.combo__input {
-  width: 100%;
-  padding: 0.375rem 0 0.375rem 0;
+  padding: 0.25rem 0;
   border: 0;
   background: none;
   color: var(--ink-dim);
@@ -446,52 +458,103 @@ a {
   font-size: 0.6875rem;
   font-weight: 650;
   letter-spacing: 0.14em;
-  text-transform: uppercase;
-  cursor: text;
+  text-align: left;
+  cursor: grab;
+  /* The browser must not claim the gesture for scrolling before the row does. */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
   outline: none;
   transition: color 200ms ease;
 }
 
-.combo__input:hover { color: var(--ink); }
+.currency-code:hover { color: var(--ink); }
 
-.combo--primary .combo__input { color: var(--ink); }
+.form-group--inline:has(.input--primary) .currency-code { color: var(--ink); }
 
-.combo__input::placeholder { color: var(--ink-faint); }
+/* The carried row leaves the slab and rides above its neighbours. Its transform
+   follows the finger, so it is the one row that must not ease into place. */
+.form-group--dragging {
+  z-index: 3;
+  transition: none;
+  background: var(--glass-raised);
+  box-shadow:
+    0 18px 34px -12px rgba(0, 0, 0, 0.55),
+    0 2px 10px rgba(0, 0, 0, 0.3),
+    inset 0 0 0 1px var(--hairline),
+    inset 0 1px 0 var(--rim-hi),
+    inset 0 -1px 0 var(--rim-lo);
+}
 
-/* The list is a pane of the same glass, floating clear of the slab. It has to
-   escape the row it belongs to, so the row that owns it is raised above its
-   neighbours for as long as it is open. */
-.form-group--inline:has(.combo__list) { z-index: 2; }
+.form-group--dragging .currency-code,
+.form-group--dragging .input {
+  cursor: grabbing;
+}
 
-.combo__list {
+/* The frame in which the rows change places. Every row is redrawn where it
+   already appeared to be, so nothing has anything to ease from. */
+.form-group--settling {
+  transition: none;
+}
+
+/* Keep the search field in the Add button's slot. The results can shrink to
+   one row without shifting the converter or moving the field under a finger. */
+.picker {
+  position: relative;
+  z-index: 4;
+  display: flex;
+  margin-top: 0.75rem;
+}
+
+.picker__input {
+  width: 100%;
+  height: 2.75rem;
+  padding: 0 0.875rem;
+  border: 1px solid var(--accent-glow);
+  border-radius: var(--radius-row);
+  background: var(--glass-well);
+  color: var(--ink);
+  font: inherit;
+  /* 16px. Below that Safari on iOS zooms the page in on the first tap. */
+  font-size: 1rem;
+  outline: none;
+}
+
+.picker__input::placeholder { color: var(--ink-faint); }
+
+.picker__list {
   position: absolute;
-  top: calc(100% + 0.5rem);
-  left: -0.5rem;
-  z-index: 2;
-  width: 15rem;
-  max-width: calc(100vw - 4rem);
-  max-height: 15rem;
+  bottom: 100%;
+  inset-inline: 0;
+  /* Allow a gap at the field and the edge of the visible screen. */
+  max-height: clamp(2.5rem, min(var(--picker-space, 100dvh) - 0.75rem, var(--viewport, 100dvh) - 5rem), 15rem);
   overflow-y: auto;
   overscroll-behavior: contain;
+  margin-bottom: 0.375rem;
   padding: 0.25rem;
   list-style: none;
   border-radius: var(--radius-row);
-  background: var(--glass-raised);
-  backdrop-filter: blur(var(--blur)) saturate(180%);
-  -webkit-backdrop-filter: blur(var(--blur)) saturate(180%);
+  background: linear-gradient(var(--glass-raised), var(--glass-raised)), var(--void);
   box-shadow:
-    0 24px 48px -16px rgba(0, 0, 0, 0.6),
+    0 8px 28px -6px rgba(0, 0, 0, 0.32),
     inset 0 0 0 1px var(--hairline),
     inset 0 1px 0 var(--rim-hi);
   animation: unfold 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
+.picker[data-placement="below"] .picker__list {
+  top: 100%;
+  bottom: auto;
+  margin: 0.375rem 0 0;
+}
+
 @keyframes unfold {
-  from { opacity: 0; transform: translateY(-6px); }
+  from { opacity: 0; transform: translateY(6px); }
   to   { opacity: 1; transform: none; }
 }
 
-.combo__option {
+.picker__option {
   display: flex;
   align-items: baseline;
   gap: 0.5rem;
@@ -500,11 +563,11 @@ a {
   cursor: pointer;
 }
 
-.combo__option--active {
+.picker__option--active {
   background: var(--glass-well);
 }
 
-.combo__code {
+.picker__code {
   flex: 0 0 2.5rem;
   font-size: 0.6875rem;
   font-weight: 650;
@@ -512,7 +575,7 @@ a {
   color: var(--ink);
 }
 
-.combo__name {
+.picker__name {
   flex: 1 1 auto;
   min-width: 0;
   font-size: 0.75rem;
@@ -523,9 +586,9 @@ a {
   text-overflow: ellipsis;
 }
 
-.combo__option--active .combo__name { color: var(--ink-dim); }
+.picker__option--active .picker__name { color: var(--ink-dim); }
 
-.combo__empty {
+.picker__empty {
   padding: 0.4375rem 0.625rem;
   font-size: 0.75rem;
   color: var(--ink-faint);
@@ -669,7 +732,8 @@ a {
 @media (prefers-reduced-motion: reduce) {
   .backdrop__bloom { animation: none; }
 
-  .currency-page { animation: none; }
+  .currency-page,
+  .picker__list { animation: none; }
 
   .form-group--inline:has(.input--primary)::after { animation: none; }
 
